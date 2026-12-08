@@ -1,0 +1,96 @@
+---
+name: local-llm-ops
+description: Evaluate, tune, upgrade, and benchmark local OpenAI-compatible LLM inference stacks running llama.cpp + llama-swap on consumer GPUs (8 GB–24 GB VRAM + 32–64 GB System RAM). Covers VRAM-tier quant selection (Sparse MoE vs Dense, Unsloth Dynamic UD-Q4_K_S vs UD-Q4_K_XL, Engram n-gram mmap), zero-downtime llama.cpp binary staging, automated --n-cpu-moe VRAM/throughput sweeping, and a 5-task, 42-assertion CS + Parallel Tool-Calling benchmark oracle to measure real wall-clock completion and reasoning token efficiency. Use whenever upgrading llama.cpp, testing a new local GGUF model or quant, tuning --n-cpu-moe, or comparing local coding/agentic models head-to-head.
+metadata:
+  version: 1.0.0
+example-prompts:
+  - "Benchmark Qwen4-35B vs Qwen3.6-35B on our local llama-server with the CS and tool-calling suite."
+  - "Sweep --n-cpu-moe for this new MoE GGUF on an 8 GB VRAM GPU and find the VRAM/speed sweet spot."
+  - "Stage a zero-downtime llama.cpp upgrade and cut over llama-swap with a soak-period rollback."
+related:
+  - laya-system-one
+  - engineering
+references:
+  - title: "llama.cpp Releases"
+    url: "https://github.com/ggml-org/llama.cpp/releases"
+  - title: "llama-swap"
+    url: "https://github.com/mostlygeek/llama-swap"
+  - title: "yclian/skills Repository"
+    url: "https://github.com/yclian/skills"
+---
+
+# Local LLM Inference Operations & Benchmarking Engine
+
+A hardware-grounded methodology and executable toolkit for evaluating, tuning, upgrading, and benchmarking local `llama.cpp` + `llama-swap` inference nodes on consumer GPUs (`8 GB–24 GB` VRAM + `32–64 GB` System RAM).
+
+> **Design Principle**: Raw `llama-bench` token speed (`tok/s`) is necessary for hardware tuning, but **real wall-clock completion time = `(thinking_tokens + answer_tokens) / decode_tps`**. Always gate model promotions on **both** hardware sweeps (`scripts/sweep_ncmoe.py`) and an automated CS + Tool-Calling oracle (`scripts/bench_cs_agent.py`).
+
+---
+
+## 1. Hardware Physics & Quant Selection Matrix
+
+Before downloading any GGUF, check whether the architecture fits your VRAM + System RAM envelope:
+
+| Architecture Class | 8 GB VRAM + 64 GB RAM | 12 GB VRAM + 64 GB RAM | 16–24 GB VRAM |
+| :--- | :--- | :--- | :--- |
+| **Sparse MoE (30B–40B total, ~3B active)**<br/>e.g. `Qwen4-35B-A3B`, `Qwen3.6-35B-A3B` | **`UD-Q4_K_S`** (`~19–21 GiB` MoE)<br/>• Trims ~1.4 GiB vs `-XL` so 2–3 extra MoE layers fit in VRAM<br/>• Avoid `IQ4_*` for CPU-offloaded MoE (lookup-table penalty on CPU) | **`UD-Q4_K_XL`** (`~21–23 GiB` MoE)<br/>• Extra VRAM holds higher-precision attention/shared tensors + ~9–11 MoE layers | **`UD-Q4_K_XL` / `Q6_K`**<br/>• Most or all MoE layers resident in VRAM |
+| **MoE + Engram N-Gram Table**<br/>e.g. `Qwen4-35B-A3B` (+`10.73 GiB` shard 2) | Use default **`mmap`** (do **not** pass `--load-mode none`) so the static Engram table stays in System RAM / NVMe off VRAM | Same: default **`mmap`** keeps Engram off VRAM | Same |
+| **Dense 24B–32B**<br/>e.g. `Qwen3.8-27B`, `Devstral 24B` | **Reject** (`~4–6 t/s`, heavy PCIe spill) | **Reject** (`~10–16 t/s`, PCIe spill) | Viable at `Q4_K_M` / `IQ4_XS` (16 GB+ only) |
+| **Dense 7B–12B**<br/>e.g. `Qwen2.5-Coder-7B`, `Mistral-Nemo-12B` | **100% VRAM** (`~70+ t/s`), great for FIM/watchdog; weak on multi-file SWE/MCP | **100% VRAM** (`~75+ t/s`) | **100% VRAM** |
+| **Multi-100B / Trillion-Param MoE**<br/>e.g. `Kimi K3 2.78T`, `Qwen3.8-Flash-Next` | **Cloud-only** (NVMe streaming collapses to `0.03–0.3 t/s` and hammers SSD endurance) | **Cloud-only** | **Cloud-only** |
+
+---
+
+## 2. Standard 5-Step Upgrade & Cutover Procedure
+
+### Step 1 — Pre-Flight Driver & Binary Compatibility Check
+1. Check the host's NVIDIA CUDA UMD version (`nvidia-smi`) before picking a `llama.cpp` release asset:
+   - Never run a CUDA build newer than the host driver's supported major/minor family unless verified with `llama-server --list-devices`.
+   - For Ampere (`sm_86`, RTX 30xx) on Windows, `win-cuda-12.4-x64` is rock-solid; for Blackwell (`sm_120`, RTX 50xx), use `win-cuda-13.x-x64` + matching `cudart`.
+2. **Stage in a parallel folder** (`llama-cuda-<tag>`): never overwrite the live `llama-cuda` folder before verifying `--list-devices` and benchmarking the candidate model.
+
+### Step 2 — Hardware Sweep (`scripts/sweep_ncmoe.py`)
+Run both:
+1. **Apples-to-apples `llama-bench`** at **`-p 512,2048 -n 128`** (never judge prefill on `pp128`, where per-turn kernel-launch overhead masks real batch prefill speed).
+2. **Live `llama-server` VRAM sweep** at production context (`-c 40960 -fa on -ctk q8_0 -ctv q8_0`) across candidate `--n-cpu-moe` values.
+   - **Selection rule**: Pick the lowest `--n-cpu-moe` that leaves **`>= 900 MiB` free VRAM** (so desktop/embedding co-tenants never trigger a silent VRAM spill).
+
+```bash
+python scripts/sweep_ncmoe.py \
+  --llama-dir C:\tools\LLM\llama-cuda-b13024 \
+  --model C:\tools\LLM\models\Qwen4-35B-A3B-UD-Q4_K_S-00001-of-00002.gguf \
+  --ncmoe 35 34 33 31 \
+  --ctx 40960
+```
+
+### Step 3 — End-to-End CS + Parallel Tool-Calling Benchmark (`scripts/bench_cs_agent.py`)
+Before promoting a model, run the 5-task, 42-assertion automated benchmark head-to-head against the incumbent on the **same hardware and timeout budget** (`max_tokens=8192`, `timeout=300s`, `temperature=0.6`, `top_p=0.95`, `presence_penalty=0.5`):
+
+```bash
+python scripts/bench_cs_agent.py \
+  --url http://127.0.0.1:9931/v1/chat/completions \
+  --models qwen4-35b qwen3.6-35b \
+  --max-tokens 8192 \
+  --timeout 240
+```
+
+The 5 tasks test orthogonal real-world coding & agentic invariants:
+- **T0 (`TransactionalKV`, 13 tests)**: Nested savepoints (`begin`/`commit`/`rollback`) + $O(1)$ secondary `count(value)` index + 30,000-key `< 0.5s` complexity stress test.
+- **T1 (`Constrained Dijkstra`, 8 tests)**: Time-dependent flight graph with layovers, stop limits, and Pareto-dominance traps.
+- **T2 (`Recursive-Descent Parser`, 10 tests)**: Expression evaluator from scratch (no `eval`/`ast`) with precedence, unary ops, right-associative ternary, and short-circuit `and`/`or`/`?:`.
+- **T3 (`Concurrency Deadlock Fix`, 6 tests)**: Fix AB-BA deadlock, check-then-act race, self-transfer deadlock, and snapshot consistency under 16 concurrent threads.
+- **T4 (`Parallel MCP Tool Calling`, 5 tests)**: 3-tool OpenAI JSON schema requiring 2 exact parallel `tool_calls` with strict enum/type compliance and zero hallucinated fields.
+
+### Step 4 — Soak-Period Cutover (Never Delete the Incumbent on Day 0)
+1. Back up the old `llama-cuda` folder (`llama-cuda-<old_tag>.bak`) and swap in the staged build.
+2. Check deprecated flags on every retained `llama-swap` model entry (see `references/llama-cpp-gotchas.md`, e.g. `--no-mmap` $\rightarrow$ `--load-mode none` in `b13024+`).
+3. Keep the incumbent model registered in `llama-swap` as a **zero-RAM lazy rollback** for a 1–2 week soak period (`llama-swap` only loads one model on demand).
+4. **Verify every active AND rollback model route end-to-end** (not just the new primary!).
+
+### Step 5 — Post-Soak Retirement
+After 1–2 weeks of clean production logs (zero tool-call regressions, acceptable latency), remove the retired model entry from `llama-swap`, delete its orphaned `.gguf` files, and log the reclaimed disk space.
+
+---
+
+## References
+- Read `references/llama-cpp-gotchas.md` for known `llama.cpp` / `llama-swap` traps (KV quantization, thinking-loop sampling, Engram `mmap`, deprecated flags).
