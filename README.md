@@ -34,6 +34,9 @@ Software engineering, verification, packaging, resilience, and git history stand
 ### 🔑 [gcloud-remote-auth](./gcloud-remote-auth)
 Non-interactive 2-step `gcloud` CLI and Application Default Credentials (`ADC`) re-authentication workflow for AI coding agents running on remote hosts, SSH sessions, or shells without interactive `stdin`. Prevents agents from bailing out on `--no-launch-browser` prompts by spawning a detached PKCE worker (`0700` state dir), dropping a clickable OAuth link directly in chat, and completing token exchange via `finish --stdin`.
 
+### 🤖 [hermes-bot](./hermes-bot)
+Operational playbook and read-only auditor for building, hardening, optimizing, and troubleshooting **Nous Research Hermes Agent** bots. Covers multi-profile single-gateway multiplexing (`hermes gateway migrate --multiplex`), Telegram bot lockdown and zero-chat token rotation, skill and `/` command menu pruning, Turn-1 `SOUL.md` fast-path shortcuts to eliminate multi-turn local-LLM exploration loops, deterministic `--no-agent` vs. overnight batch cron design, and 30-second `gateway.log` / `state.db` latency triage.
+
 ## Installation
 
 To install skills from this repository:
