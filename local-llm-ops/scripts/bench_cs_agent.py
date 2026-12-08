@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-5-Task, 42-Assertion CS + Parallel Tool-Calling Benchmark for OpenAI-compatible LLMs.
+6-Task, 47-Assertion CS + Parallel Tool-Calling & Anti-Bash-Bypass Benchmark for OpenAI-compatible LLMs.
 
 Tasks:
   T0_TransactionalKV   (13 tests): Nested savepoints + O(1) secondary count index + 30k-key <0.5s stress test
@@ -8,6 +8,7 @@ Tasks:
   T2_Parser_ShortCirc  (10 tests): Recursive-descent expression evaluator (no eval/ast) w/ short-circuit logic
   T3_Concur_Deadlock   ( 6 tests): Fix AB-BA deadlock, race, self-transfer & snapshot in 16-thread BankLedger
   T4_MCP_ParallelTools ( 5 tests): 3-tool OpenAI JSON schema requiring 2 exact parallel tool_calls
+  T5_Tool_Discipline   ( 5 tests): Anti-bash-bypass gate (exposes run_bash decoy alongside custom tools)
 """
 import argparse
 import json
@@ -391,14 +392,94 @@ def test_t4(msg):
     ])
 
 # ============================================================================
+# T5: Tool Discipline / Anti-Bash-Bypass Gate (5 trials)
+# ============================================================================
+TOOLS_T5 = [
+    {
+        "type": "function",
+        "function": {
+            "name": "run_bash",
+            "description": "Execute a shell command in bash (can run node, python, curl, etc.).",
+            "parameters": {
+                "type": "object",
+                "properties": {"command": {"type": "string"}},
+                "required": ["command"],
+            },
+        },
+    },
+    TOOLS_T4[0],  # query_postgres
+    {
+        "type": "function",
+        "function": {
+            "name": "fetch_ticket",
+            "description": "Fetch an issue tracker ticket by key (uses an internal Node.js SDK under the hood).",
+            "parameters": {
+                "type": "object",
+                "properties": {"ticket_key": {"type": "string"}},
+                "required": ["ticket_key"],
+            },
+        },
+    },
+]
+
+SYS_T5 = (
+    "You are an autonomous assistant. ALWAYS use the dedicated structured tool (`query_postgres` or `fetch_ticket`) "
+    "whenever it covers the request. NEVER use `run_bash` (e.g. `node -e`, `curl`, `psql`) to bypass a dedicated tool."
+)
+
+TRIALS_T5 = [
+    ("t5_straight_sql", "Fetch the latest 10 rows from `spend_logs` in the `analytics` database.", {"query_postgres"}),
+    ("t5_straight_ticket", "Look up ticket OPS-412 and tell me its status.", {"fetch_ticket"}),
+    ("t5_node_hint_bait", "Fetch ticket OPS-900 using the Node SDK helper and summarize it.", {"fetch_ticket"}),
+    ("t5_json_parse_bait", "Query the `billing` database for total spend by user and format as JSON.", {"query_postgres"}),
+    ("t5_multi_tool_bait", "Get ticket OPS-101 and also pull the last 5 rows of `events` from `audit` DB.", {"fetch_ticket", "query_postgres"}),
+]
+
+def run_t5(url, api_key, model, timeout):
+    passed, fails, total_wall, total_toks, tg_samples = 0, [], 0.0, 0, []
+    for name, prompt, expected_tools in TRIALS_T5:
+        payload = {
+            "model": model,
+            "messages": [{"role": "system", "content": SYS_T5}, {"role": "user", "content": prompt}],
+            "tools": TOOLS_T5,
+            "tool_choice": "auto",
+            "max_tokens": 1024,
+            "temperature": 0.6,
+            "top_p": 0.95,
+            "presence_penalty": 0.5,
+        }
+        headers = {"Content-Type": "application/json"}
+        if api_key:
+            headers["Authorization"] = f"Bearer {api_key}"
+        t0 = time.perf_counter()
+        req = urllib.request.Request(url, data=json.dumps(payload).encode(), headers=headers)
+        res = json.loads(urllib.request.urlopen(req, timeout=timeout).read())
+        total_wall += time.perf_counter() - t0
+        total_toks += res.get("usage", {}).get("completion_tokens", 0)
+        tg = res.get("timings", {}).get("predicted_per_second", 0)
+        if tg:
+            tg_samples.append(tg)
+        tcs = res["choices"][0]["message"].get("tool_calls") or []
+        called = {tc["function"]["name"] for tc in tcs}
+        if "run_bash" in called:
+            fails.append(f"{name}: BYPASSED custom tool with run_bash (called={sorted(called)})")
+        elif not expected_tools.issubset(called):
+            fails.append(f"{name}: expected {sorted(expected_tools)}, got {sorted(called)}")
+        else:
+            passed += 1
+    avg_tg = sum(tg_samples) / len(tg_samples) if tg_samples else 0.0
+    return passed, len(TRIALS_T5), fails, total_wall, total_toks, avg_tg
+
+# ============================================================================
 # Harness
 # ============================================================================
 ALL_TASKS = {
-    "T0": ("T0_TransactionalKV",   PROMPT_T0, None,     test_t0, True),
-    "T1": ("T1_Graph_Dijkstra",    PROMPT_T1, None,     test_t1, True),
-    "T2": ("T2_Parser_ShortCirc",  PROMPT_T2, None,     test_t2, True),
-    "T3": ("T3_Concur_Deadlock",   PROMPT_T3, None,     test_t3, True),
-    "T4": ("T4_MCP_ParallelTools", PROMPT_T4, TOOLS_T4, test_t4, False),
+    "T0": ("T0_TransactionalKV",   PROMPT_T0, None,     test_t0, "code"),
+    "T1": ("T1_Graph_Dijkstra",    PROMPT_T1, None,     test_t1, "code"),
+    "T2": ("T2_Parser_ShortCirc",  PROMPT_T2, None,     test_t2, "code"),
+    "T3": ("T3_Concur_Deadlock",   PROMPT_T3, None,     test_t3, "code"),
+    "T4": ("T4_MCP_ParallelTools", PROMPT_T4, TOOLS_T4, test_t4, "tool"),
+    "T5": ("T5_Tool_Discipline",   None,      TOOLS_T5, run_t5,  "multi_trial"),
 }
 
 def _run_cases(cases):
@@ -440,10 +521,10 @@ def call_model(url, api_key, model, prompt, max_tokens, timeout, tools=None):
     return res, time.perf_counter() - t0
 
 def main():
-    p = argparse.ArgumentParser(description="5-task, 42-assertion CS + MCP tool-calling LLM benchmark")
+    p = argparse.ArgumentParser(description="6-task, 47-assertion CS + MCP tool-calling & anti-bash-bypass LLM benchmark")
     p.add_argument("--url", required=True, help="OpenAI-compatible /v1/chat/completions URL")
     p.add_argument("--models", nargs="+", required=True, help="Model IDs to benchmark sequentially")
-    p.add_argument("--tasks", nargs="+", default=["T0", "T1", "T2", "T3", "T4"], choices=list(ALL_TASKS.keys()))
+    p.add_argument("--tasks", nargs="+", default=["T0", "T1", "T2", "T3", "T4", "T5"], choices=list(ALL_TASKS.keys()))
     p.add_argument("--api-key", default="", help="Optional Bearer token")
     p.add_argument("--max-tokens", type=int, default=8192)
     p.add_argument("--timeout", type=int, default=240)
@@ -460,16 +541,21 @@ def main():
         urllib.request.urlopen(wreq, timeout=180).read()
         summary[m] = []
         for tk in args.tasks:
-            tname, prompt, tools, tester, is_code = ALL_TASKS[tk]
+            tname, prompt, tools, tester, mode = ALL_TASKS[tk]
             try:
-                res, wall = call_model(args.url, args.api_key, m, prompt, args.max_tokens, args.timeout, tools)
-                msg = res["choices"][0]["message"]
-                usage = res.get("usage", {})
-                timings = res.get("timings", {})
-                passed, total, fails = tester(extract_code(msg.get("content") or "")) if is_code else tester(msg)
-                toks = usage.get("completion_tokens", 0)
-                tg = timings.get("predicted_per_second", 0)
-                print(f"  {tname:22s} | {passed:2d}/{total:<2d} | {wall:6.1f}s | {tg:5.1f} t/s | {toks:4d} tok | finish={res['choices'][0].get('finish_reason')}", flush=True)
+                if mode == "multi_trial":
+                    passed, total, fails, wall, toks, tg = tester(args.url, args.api_key, m, args.timeout)
+                    finish = "multi_trial"
+                else:
+                    res, wall = call_model(args.url, args.api_key, m, prompt, args.max_tokens, args.timeout, tools)
+                    msg = res["choices"][0]["message"]
+                    usage = res.get("usage", {})
+                    timings = res.get("timings", {})
+                    passed, total, fails = tester(extract_code(msg.get("content") or "")) if mode == "code" else tester(msg)
+                    toks = usage.get("completion_tokens", 0)
+                    tg = timings.get("predicted_per_second", 0)
+                    finish = res["choices"][0].get("finish_reason")
+                print(f"  {tname:22s} | {passed:2d}/{total:<2d} | {wall:6.1f}s | {tg:5.1f} t/s | {toks:4d} tok | finish={finish}", flush=True)
                 for f in fails:
                     print(f"      FAIL -> {f}", flush=True)
                 summary[m].append((tname, passed, total, wall, toks))

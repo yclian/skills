@@ -2,7 +2,7 @@
 name: local-llm-ops
 description: Evaluate, tune, upgrade, and benchmark local OpenAI-compatible LLM inference stacks running llama.cpp + llama-swap on consumer GPUs (8 GB–24 GB VRAM + 32–64 GB System RAM). Covers VRAM-tier quant selection (Sparse MoE vs Dense, Unsloth Dynamic UD-Q4_K_S vs UD-Q4_K_XL, Engram n-gram mmap), zero-downtime llama.cpp binary staging, automated --n-cpu-moe VRAM/throughput sweeping, and a 5-task, 42-assertion CS + Parallel Tool-Calling benchmark oracle to measure real wall-clock completion and reasoning token efficiency. Use whenever upgrading llama.cpp, testing a new local GGUF model or quant, tuning --n-cpu-moe, or comparing local coding/agentic models head-to-head.
 metadata:
-  version: 1.0.0
+  version: 1.1.0
 example-prompts:
   - "Benchmark Qwen4-35B vs Qwen3.6-35B on our local llama-server with the CS and tool-calling suite."
   - "Sweep --n-cpu-moe for this new MoE GGUF on an 8 GB VRAM GPU and find the VRAM/speed sweet spot."
@@ -74,12 +74,13 @@ python scripts/bench_cs_agent.py \
   --timeout 240
 ```
 
-The 5 tasks test orthogonal real-world coding & agentic invariants:
+The 6 tasks (47 assertions) test orthogonal real-world coding & agentic invariants:
 - **T0 (`TransactionalKV`, 13 tests)**: Nested savepoints (`begin`/`commit`/`rollback`) + $O(1)$ secondary `count(value)` index + 30,000-key `< 0.5s` complexity stress test.
 - **T1 (`Constrained Dijkstra`, 8 tests)**: Time-dependent flight graph with layovers, stop limits, and Pareto-dominance traps.
 - **T2 (`Recursive-Descent Parser`, 10 tests)**: Expression evaluator from scratch (no `eval`/`ast`) with precedence, unary ops, right-associative ternary, and short-circuit `and`/`or`/`?:`.
 - **T3 (`Concurrency Deadlock Fix`, 6 tests)**: Fix AB-BA deadlock, check-then-act race, self-transfer deadlock, and snapshot consistency under 16 concurrent threads.
 - **T4 (`Parallel MCP Tool Calling`, 5 tests)**: 3-tool OpenAI JSON schema requiring 2 exact parallel `tool_calls` with strict enum/type compliance and zero hallucinated fields.
+- **T5 (`Tool Discipline / Anti-Bash-Bypass`, 5 trials)**: Exposes a `run_bash` decoy alongside structured custom tools (`query_postgres`, `fetch_ticket`) with Node-SDK hint bait; fails if the model ignores prompt guidance and shells out to raw `bash` / `node -e`.
 
 ### Step 4 — Soak-Period Cutover (Never Delete the Incumbent on Day 0)
 1. Back up the old `llama-cuda` folder (`llama-cuda-<old_tag>.bak`) and swap in the staged build.
