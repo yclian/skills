@@ -120,6 +120,19 @@ def audit_profile(name: str, pdir: pathlib.Path, is_default: bool) -> dict[str, 
     if not is_default and "Fast Script Shortcuts" not in soul_txt:
         findings.append("INFO: SOUL.md has no 'Fast Script Shortcuts' section (risk of multi-turn exploration)")
 
+    # Thinking-token starvation check (local qwen/thinking model at medium/high effort without max_tokens)
+    if re.search(r"^\s*default:\s*qwen", cfg_txt, re.MULTILINE):
+        if re.search(r"^\s*reasoning_effort:\s*(medium|high)\b", cfg_txt, re.MULTILINE):
+            findings.append(
+                "WARN: default model is local qwen with reasoning_effort medium/high "
+                "(risk of <think> output-token starvation; lower to 'low' or raise max_tokens)"
+            )
+        if "max_tokens:" not in cfg_txt:
+            findings.append(
+                "INFO: no explicit max_tokens set for local qwen model "
+                "(recommend max_tokens: 16384 under models.qwen)"
+            )
+
     # Latency / tool-call check
     slow_turns = inspect_recent_slow_turns(pdir)
     if slow_turns:

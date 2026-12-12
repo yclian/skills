@@ -42,8 +42,10 @@ Separate **delivery speed** from **heavy synthesis**:
 
 ---
 
-## 5. Model Tiering per Profile
-Configure `model.default` and `model.aliases` per profile in `profiles/<name>/config.yaml`:
+## 5. Model Tiering & Thinking-Token Starvation Guard
+Configure `model.default`, `agent.reasoning_effort`, and per-model `max_tokens` in `profiles/<name>/config.yaml`:
+- **Local thinking models (e.g. `qwen4-35b`)**: If `reasoning_effort` is `medium` or `high` and `max_tokens` is unset (falling back to a small default), the model can burn its entire output budget inside `<think>...</think>` on continuation turns and fail with `No visible answer was produced`.
+  - **Fix**: Set `agent.reasoning_effort: low` and raise `max_tokens: 16384` under `models.<model_name>` in `config.yaml`.
 - **Local MoE (`qwen`)**: Best for `$0` overnight sweeps and 1-turn script-backed bots where 15–45s is acceptable.
 - **Fast cloud model (`gemini-flash` / `fast` alias)**: Best for interactive mobile bots where you want `<5s` multi-turn conversational replies or multimodal voice-note grading.
 
