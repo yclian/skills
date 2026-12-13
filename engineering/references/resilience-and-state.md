@@ -86,3 +86,19 @@ function secretFingerprint(val = "") {
 - **Schedules run in the machine's local time**: `hermes cron create` has no `--timezone`. Write the schedule in the host's local zone, and pass every option before the schedule argument.
 - **Jobs run as the `hermes` Windows user**: the gateway executes jobs as `hermes`, not the operator. A job that needs the operator's checkout, SSH key or cookie fails unless it runs as the operator or `hermes` has its own copy.
 - **`hermes cron run <id>` does not prove the scheduled run**: from a CLI it runs in the caller's context (user, environment, credentials). Prove a job by the gateway's own scheduled run: fresh output and exit code 0.
+
+---
+
+## 7. Batch Pipelines, Content-Addressed Caching & Unattended Syncs (Observed 2026.W50)
+
+1. **Content-Addressed Caching Over Boolean "Done" Flags (`evidence_hash`)**:
+   - Never skip expensive or LLM batch work with a static boolean marker (`<!-- ENRICHED -->`, `processed=true`) when upstream evidence can mutate after the first run.
+   - Always harvest cheap deterministic inputs first, compute a stable `sha256` `evidence_hash` (stamped in output frontmatter/metadata), and skip **only** when `prev_hash === current_hash`. New Jira comments, Chat replies, or memory sessions automatically trigger re-evaluation with zero blind staleness.
+2. **Deterministic Rebuild Over Incremental Append for Derived Views**:
+   - Appending rows to a summary or index file (`Validation-Summary.md`) inevitably drifts when source items close (`[x]`) or change status.
+   - Rebuild derived indexes deterministically from current live source state on every run.
+3. **First-Class Authenticated CLIs Over Bespoke Scrapers / Heavy MCPs in Batch Jobs**:
+   - Headless batch jobs break on fragile custom OAuth scrapers and bloated MCP tool schemas. Prefer first-class authenticated CLIs (`gws`, `twg`) invoked via `execFileSync` (passing raw JSON strings as args to bypass PowerShell 5.1 quote-stripping) under the operator's OS credential boundary.
+   - Keep low-privilege interactive bots separated from operator OAuth credentials by a narrow file queue (`Queue/*.json` drained by a scheduled operator task) rather than elevating the bot.
+4. **Never Share Third-Party Default OAuth Client IDs in Production Backups**:
+   - Shared global `client_id`s (e.g., rclone's default Google Drive client) inherit noisy-neighbor `403 RATE_LIMIT_EXCEEDED` failures on large syncs and sudden deprecation cutoffs. Always provision a dedicated personal/org OAuth client for unattended recurring cloud syncs.

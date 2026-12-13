@@ -111,7 +111,9 @@ For each decided item, in the **source (old) note**:
 - **Shelve:** `- [x] <NIN|NLR|KIV|NFE|NQE|NFN|NAN|GFN> | <item> ✅ <today>`. For KIV, note the unblocking condition and a revisit date.
 - **Repeats and supersession:** if an item repeats across several old notes, or is superseded by work tracked elsewhere, close **every** occurrence as `DAL` with a pointer, e.g. `→ tracked in [[<new week's note>]]`. When the carried item is retitled or merged, note the new title in the closed source item the same way.
 - **"high" / "low":** high goes to the top-priorities section of the target note, low to the other-priorities section.
-- **New codes:** the user may coin a code mid-review. Confirm its meaning, record it in the overlay (or in this file, if it's generic), then apply it.
+- **Conditional close-outs (`GFN as long as <X>`):** never close the source item until `<X>` is verified present in the active or target note (or created in the same operation).
+- **Cross-week moves (`move to Wxx ...`):** follow the DAL rule atomically — write the dated item into the target week's note first (creating from template only if confirmed), then close the source line as `DAL` with pointer `→ tracked in [[<target note>]]`.
+- **New codes:** the user may coin a code mid-review. Confirm its meaning, record it in the overlay (or in this file, if it's generic), then apply it. Overlays may override specific code defaults (for example, treating `IMN` as a terminal check-off `- [x] IMN | ...` when an item is actively progressing in motion).
 
 **Edit rules.** Preserve the original wording, links and the indentation of sub-items. Only prepend the code, check the box, and append the ✅ date and any pointer. Sub-checkboxes under a closed parent are closed with it, unless they are still independently live.
 
@@ -158,6 +160,8 @@ For each open delegation, read the ticket's last update and its last comment, an
 - **Deeply indented sub-items:** don't guess the tab/space mix. Anchor the match on the unique text after `- [ ]` instead of on leading whitespace.
 - **Verify after editing.** Grep the touched notes with `- \[[^x]\]` to confirm that only deliberately open items remain, and report any leftovers. Also watch for stray `- [ ]` prefixes on non-TODO lines (e.g. inside a pasted code fence); these are formatting bugs to strip, not items to triage. If the overlay defines mirror lists, check that every `DSE |` and `KIV |` close has its mirror.
 - **Sync awareness.** Vaults commonly sync (Google Drive, iCloud, Obsidian Sync) and can change on disk mid-session, leaving conflict files like `(conflict 2025-03-31...)`. Expect anchors to shift, re-read before dependent edits, and mention conflict files to the user rather than editing them.
+- **Provenance-first batch triage.** Never present bare TODO titles without context. Always surface `Origin (who asked / self + date) · Grounded evidence · → CODE` upfront (or `?` stating which sources were checked and came up empty), and run a **Person-First DM check** whenever a TODO names a person so 1:1 replies that already superseded the ask aren't missed.
+- **Verify human note metadata against causal order.** Dates, PR numbers, and "still open" claims copied during travel or from memory routinely drift (e.g., citing PR #22 when the actual merged/applied change was PR #15, or logging a flight-day date instead of the real Chat date). Treat note metadata as a hypothesis to verify against commit/Chat/ticket timestamps before proposing action.
 - **Note-per-week gaps exist** (skipped weeks, spans like `W46-48`). When the user gives a week range, list which notes actually exist and flag the gaps.
 - **Learning loop.** When the user corrects you, coins shorthand, or answers a question you shouldn't have needed to ask, propose a one-line addition to the overlay at the end of the run. Generic lessons belong in this file; user-specific ones belong in the overlay.
 
