@@ -60,3 +60,20 @@ When running CLIs on Windows that accept leading-slash virtual paths (such as `s
   - **PowerShell (`pwsh`)**: No path rewriting occurs—run the command directly.
   - **Git-for-Windows Bash**: Prefix with `MSYS_NO_PATHCONV=1`.
   - **MSYS2**: Prefix with `MSYS2_ARG_CONV_EXCL='*'`.
+
+---
+
+## 4. Serverless Production Runtime, NFT Hygiene & Post-Deploy Canaries
+
+Local `next dev` / Playwright E2E and a green PaaS build status (`state: success`) do **not** prove the production serverless runtime boots cleanly. Enforce four hard guardrails:
+
+1. **Pin `engines.node` to a Major LTS Line (`"24.x"`), Never Unbounded (`">=24"`)**:
+   - Unbounded ranges override PaaS Project Settings and silently auto-upgrade Production when the host rolls out a new major Node release.
+2. **Guard `@vercel/nft` Traces in ESM (`"type": "module"`) Next.js Apps**:
+   - Dynamic `fs.readFileSync(dirVar)` calls inside layouts or shared modules cause `@vercel/nft` to bail out and trace the repo root—including root `package.json` (`"type": "module"`). In Vercel's merged App Router CJS launcher (`___next_launcher.cjs`), root `package.json` inside `/var/task/` triggers `ERR_REQUIRE_ESM` on every dynamic SSR route.
+   - **Rule**: Keep `fs` paths statically narrowed (no dynamic directory loops) and never glob-exclude `package.json` in `outputFileTracingExcludes` (picomatch strips `node_modules/**/package.json`). Verify with a build-artifact test asserting zero `.nft.json` manifests trace root `package.json`.
+3. **Never Rely on In-App Error Hooks Alone (Dual-Net Observability)**:
+   - Always ship **both** `src/instrumentation.js` (`onRequestError` + `@vercel/otel`) and root `src/app/global-error.jsx` (a route-group `(app)/error.jsx` leaves `/login` and `/invite/*` unobserved).
+   - Because boot-time crashes and DNS/TLS breaks happen *before* Next.js executes, pair in-app hooks with an **out-of-band Post-Deploy + Periodic Smoke Canary** (GitHub Actions on `deployment_status` + `schedule`) probing at least one dynamic SSR route, middleware redirect, and auth/API custom domain, opening a **deduped** `incident` GitHub Issue + email alert on failure and auto-closing on recovery.
+4. **Least-Privilege Account Token Minter Pattern**:
+   - Store a narrow Account-level `*_TOKEN_MINTER` in Bitwarden Secrets Manager (`bws`) and mint service/zone-scoped tokens (e.g., `Zone Read` + `DNS Write` for a single domain) on demand rather than distributing global API keys to agents or scripts.
