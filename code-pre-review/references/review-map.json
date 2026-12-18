@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "description": "Maps PR diff file patterns to free deterministic checks and domain reviewer rubrics for code-pre-review.",
+  "bannerTemplate": "🌚 Automated pre-review by YC (`{{model}}` + `{{reviewers}}`), he will follow up ASAP!",
+  "skillDiscoveryRoots": [
+    "C:/Users/yclian/Development/bitbucket.org/servicerocket-coe/skills",
+    "C:/Users/yclian/Development/bitbucket.org/servicerocket-coe/vibes",
+    "C:/Users/yclian/Development/bitbucket.org/servicerocket-ops/vibes",
+    "C:/Users/yclian/.agents/skills",
+    "C:/Users/yclian/Documents/Oxana/Skills"
+  ],
+  "defaultAutoPostAllowlist": [
+    "servicerocket-coe/vibes",
+    "servicerocket-coe/skills",
+    "servicerocket-coe/accelerators",
+    "servicerocket-coe/craft"
+  ],
+  "routes": [
+    {
+      "id": "skill-md",
+      "label": "eval-skills",
+      "matchRegex": "(^|/)SKILL\\.md$",
+      "deterministicChecks": [
+        "eval_skills_layers_1_2",
+        "skill_name_collision_scan"
+      ],
+      "rubric": [
+        "Verify eval_skills.py Layers 1-2 result (and note if the target repo bypasses the skills registry CI).",
+        "Trigger description: check for natural user phrasing/synonyms AND explicit exclusions.",
+        "Internal contradictions: flag conflicting rules in prose that an agent will trip on.",
+        "Prose-rebuilt machinery vs deterministic script: flag complex runtime/UI/script behavior written in prose that should ship as a tested script.",
+        "Domain depth vs scaffolding bloat: recommend splitting into a lean SKILL.md core + references/ when boilerplate dominates."
+      ]
+    },
+    {
+      "id": "iac-security",
+      "label": "secops-perimeter",
+      "matchRegex": "(\\.tf$|\\.tfvars$|terraform|cloudflare|iam|policy|guarddog)",
+      "deterministicChecks": [
+        "wildcard_and_expiry_scan"
+      ],
+      "rubric": [
+        "Reject blanket IAM/WAF/TLS bypasses; require narrow scope, named owner, and explicit time-boxed expiry (CEL timestamp or expiry week).",
+        "Flag stray or committed .tfvars files or abused Terraform variables.",
+        "Require rollback / BATNA readiness if the control touches production traffic or ISO 27001 / Vanta evidence."
+      ]
+    },
+    {
+      "id": "app-code",
+      "label": "yc-engineering",
+      "matchRegex": "\\.(js|mjs|cjs|ts|tsx|py|go|sh|ps1)$|package\\.json$|requirements\\.txt$",
+      "deterministicChecks": [
+        "unsafe_dep_and_swallowed_error_scan"
+      ],
+      "rubric": [
+        "Never silence errors: flag catch blocks that swallow failures, return 200 on error, or return instead of throwing.",
+        "No hardcoded DEBUG flags or mixed dev/prod configs; load runtime config cleanly.",
+        "Enforce canonical sibling folder structure (src/, _ private helper prefix, README with endpoints/params/errors).",
+        "Check idempotency keys on automations/webhooks and flag unsafe package.json scripts/dependencies bluntly.",
+        "Verify tests target public interfaces and real failure modes rather than vanity coverage %."
+      ]
+    },
+    {
+      "id": "docs-markdown",
+      "label": "canonical-docs",
+      "matchRegex": "(^docs/|README\\.md$|DEPLOY\\.md$|\\.md$)",
+      "deterministicChecks": [],
+      "rubric": [
+        "Link to canonical playbooks rather than duplicating cloud setup/deploy boilerplate inline.",
+        "Confirm one canonical path, a named owner, and no unverified or stale claims."
+      ]
+    }
+  ]
+}
