@@ -17,3 +17,6 @@ npm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Local overlays (personal paths/names, never pushed)
+*.local.md
