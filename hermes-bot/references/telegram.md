@@ -78,3 +78,36 @@ def load_telegram_credentials():
                     chat_id = s.split("=", 1)[1].strip()
     return bot_token, chat_id
 ```
+
+---
+
+## 6. Zero-Token Plugin Slash Commands (`ctx.register_command`) vs. `quick_commands`
+For deterministic, high-frequency mobile commands (e.g., `/status`-style lookups, quick captures, risk checks), **do NOT rely on `config.yaml` `quick_commands` (`type: exec`)**:
+- `quick_commands` (`type: exec`) **never passes arguments** (`event.get_command_args()` is ignored; only zero-arg shell strings work).
+- Under `gateway.multiplex_profiles: true`, `quick_commands` is **not per-profile** — Hermes reads it only from `default`'s `config.yaml`.
+
+### Recommended Pattern: Profile-Scoped Standalone Plugin
+Create `<profile_home>/plugins/<plugin-name>/{plugin.yaml,__init__.py}` and enable `<plugin-name>` under `plugins.enabled` in that profile's `config.yaml`:
+
+```python
+# __init__.py
+import subprocess
+
+def _handle_lookup(raw_args: str) -> str:
+    ticker = (raw_args or "").strip()
+    if not ticker or not ticker.replace(".", "").isalnum():
+        return "Usage: /pos <TICKER>"
+    proc = subprocess.run(
+        [VENV_PY, "/path/to/lookup.py", ticker],
+        shell=False, capture_output=True, text=True, timeout=30,
+    )
+    return (proc.stdout or "No output.").strip()
+
+def register(ctx) -> None:
+    ctx.register_command("pos", _handle_lookup, description="Instant lookup (zero-token)", args_hint="<TICKER>")
+```
+
+### Guardrails
+- **0 LLM tokens & strict profile scoping**: `PluginManager` keys by active profile `HERMES_HOME`, so commands registered in `profiles/finance/plugins/` never leak to `default` or other bots.
+- **Zero shell injection**: always use `subprocess.run(argv, shell=False, timeout=...)` with strict regex/allowlist validation and length caps; never return raw stack traces or stderr secrets.
+- **Avoid built-in command collisions**: Hermes's `resolve_command()` silently skips any plugin command whose name collides with a built-in command (e.g., `/queue`, `/handoff`, `/learn`, `/plan`). Pick conflict-free names (e.g., `/enqueue`) and verify via `PluginManager.discover_and_load()`.

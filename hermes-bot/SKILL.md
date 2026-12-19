@@ -11,8 +11,8 @@ Production playbook for building, hardening, optimizing, and troubleshooting **N
 
 | Task | Reference |
 | :--- | :--- |
-| Splitting bots vs. Forum Topics, BotFather rotation, single-user lockdown, `command_menu` capping, multi-profile `.env` script hygiene | [references/telegram.md](references/telegram.md) |
-| `hermes profile create --clone` gotchas, `scripts/` symlinks, `.no-bundled-skills`, `gateway migrate --multiplex`, detached vs. supervised restarts | [references/profiles-and-gateway.md](references/profiles-and-gateway.md) |
+| Splitting bots vs. Forum Topics, BotFather rotation, single-user lockdown, `command_menu` capping, zero-token plugin slash commands (`ctx.register_command`), multi-profile `.env` script hygiene | [references/telegram.md](references/telegram.md) |
+| `hermes profile create --clone` gotchas, `scripts/` symlinks, reversible `skills.disabled/` pruning & `.no-bundled-skills`, `gateway migrate --multiplex`, `setsid` restarts & zero-patch online greeting | [references/profiles-and-gateway.md](references/profiles-and-gateway.md) |
 | Fixing 5–20 turn slow replies on local LLMs, Turn-1 `SOUL.md` shortcuts, `<1s` deterministic CLI reflexes, `--no-agent` vs. overnight batch crons, model tiering | [references/performance-and-crons.md](references/performance-and-crons.md) |
 | 30-second triage for silent/slow bots (`gateway_state.json`, `gateway.log`, `state.db` tool-call trajectory, `>3` turn scorecard) | [references/troubleshooting.md](references/troubleshooting.md) |
 | Automated read-only health, security, skill-bloat & latency audit | [scripts/audit_hermes.py](scripts/audit_hermes.py) |
