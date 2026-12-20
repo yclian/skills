@@ -1,5 +1,11 @@
 # Example Curated Venues Taste Graph Configuration
 default_city: "Singapore"
+owner_name: "Your Name"
+self_emails:
+  - "you@gmail.com"
+  - "alias@yourdomain.com"
+self_names:
+  - "Your Name"
 
 cities:
   Singapore:

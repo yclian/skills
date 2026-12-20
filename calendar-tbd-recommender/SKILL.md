@@ -32,12 +32,15 @@ An agentic venue recommendation engine that audits your calendar for events mark
 2. **Transit & Geographic Awareness**:
    - Inspects flight events (e.g., `Flight to Kuala Lumpur`, `SQ 114`, `SIN → KUL`) and full-day location blocks to determine the active city on the day of the event.
    - Dynamically selects the appropriate city's venue graph so you are never recommended venues in the wrong city.
-3. **Context Classification**:
+3. **Context Classification & Daytime/Evening Gating**:
    - **Format**: 1-on-1 vs. small group (3–4 pax) vs. larger social party.
-   - **Time of Day**: Morning coffee/breakfast, business lunch, afternoon tea, evening drinks/dinner, late night.
-   - **Emoji & Intent Cues**: Detects tags and emojis like `🍷` (wine bar), `🍸` (cocktails), `☕` (specialty coffee), `🍽️` (seated dining).
-4. **Interactive Calendar Patching**:
-   - Once a decision is made, the engine can patch the Google Calendar event directly with the chosen venue name, address, and booking notes.
+   - **Time of Day**: Morning coffee/breakfast, business lunch, afternoon tea, evening drinks/dinner, late night — automatically gates evening-only cocktail/wine bars out of daytime coffee/lunch slots unless drinks/dinner intent is explicit.
+   - **Emoji & Intent Cues**: Detects tags and emojis like `🍷` (wine bar), `🍸` (cocktails), `☕` (specialty coffee), `🍽️` (seated dining), and `lunch`/`brunch`.
+4. **Two-Tier Overlapping Event Reconciliation & Booking Suppression**:
+   - **Tier 1 (Deterministic)**: Merges overlapping duplicate/shadow TBD events sharing a guest across attendees/summary (after stripping `self_emails`/`self_names` aliases) or sharing an `iCalUID`.
+   - **Tier 2 (Optional Decision API)**: When `--decision-api-url` (a Laya `/decide` gateway or Google Gemini Decisions API `https://generativelanguage.googleapis.com/v1beta/decisions`) is configured, resolves ambiguous overlaps — including suppressing a longer TBD meal block already covered by an overlapping confirmed restaurant reservation with zero shared guest tokens.
+5. **Interactive Multi-Event Calendar Patching**:
+   - Once a decision is made, `--patch-event` accepts a single ID, comma-separated IDs, or repeated flags to patch all linked events in a merged cluster with the chosen venue name, address, and booking notes.
 
 ---
 
