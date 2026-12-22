@@ -37,6 +37,9 @@ Non-interactive 2-step `gcloud` CLI and Application Default Credentials (`ADC`) 
 ### 🤖 [hermes-bot](./hermes-bot)
 Operational playbook and read-only auditor for building, hardening, optimizing, and troubleshooting **Nous Research Hermes Agent** bots. Covers multi-profile single-gateway multiplexing (`hermes gateway migrate --multiplex`), Telegram bot lockdown and zero-chat token rotation, skill and `/` command menu pruning, Turn-1 `SOUL.md` fast-path shortcuts to eliminate multi-turn local-LLM exploration loops, deterministic `--no-agent` vs. overnight batch cron design, and 30-second `gateway.log` / `state.db` latency triage.
 
+### 📊 [personal-telemetry](./personal-telemetry)
+Agnostic, privacy-first personal & engineering observability framework that measures customizable domains (`Work`, `Projects`, `Systems`, plus optional `Wellness`) without vanity metrics or mandatory infrastructure. Includes a zero-dependency Python CLI (`init`, `scan-git`, `report`) classifying Git diffs into `code` / `tests` / `docs` / `skills` with a `Systems` Code Determinism % metric and Markdown reporting, plus optional setup references for Toggl Track v9, Google Health API v4, and Postgres/Grafana.
+
 ## Installation
 
 To install skills from this repository:

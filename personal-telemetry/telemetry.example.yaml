@@ -1,0 +1,55 @@
+# Personal Telemetry Configuration Template
+# Copy to ~/.config/personal-telemetry/telemetry.yaml and customize for your setup.
+
+storage:
+  # Default: zero-infra local SQLite.
+  # Optional: use `--format jsonl` with scan-git to pipe into Postgres / DuckDB / Grafana.
+  sqlite_path: "~/.local/share/personal-telemetry/telemetry.db"
+
+# Strictly filter git commits to your own author emails (personal + work).
+# Prevents third-party commits in cloned/shared repos from polluting your metrics.
+author_emails:
+  - "you@example.com"
+  - "you@company.com"
+
+# Map local git repositories (or parent directories) to your chosen domains.
+# Customize domain names freely (default 3-domain spine: Work, Projects, Systems).
+domains:
+  Systems:
+    description: "Personal dotfiles, automation scripts, agent skills, homelab infra"
+    repos:
+      - "~/Development/github.com/yourhandle/dotfiles"
+      - "~/Development/github.com/yourhandle/skills"
+  Projects:
+    description: "Side projects, open-source apps, outward-facing creative builds"
+    repos:
+      - "~/Development/github.com/yourhandle/my-side-project"
+      - "~/Development/github.com/yourhandle/personal-site"
+  Work:
+    description: "Day-job repositories (stored as repo/project keys only — no ticket titles)"
+    scan_dirs:
+      - "~/Development/work-repos"
+    exclude_repos:
+      - "third-party-reference-clone"
+
+# Optional modules — all disabled by default. Enable only what you actually use.
+optional:
+  toggl:
+    enabled: false
+    # Env var name holding your Toggl Track v9 API token (never put raw secrets here)
+    api_token_env: "TOGGL_API_TOKEN"
+    # Map Toggl project names/prefixes to domains (default fallback: Work)
+    domain_overrides:
+      "Side Project": "Projects"
+      "Homelab": "Systems"
+
+  wellness:
+    enabled: false
+    provider: "google-health-v4" # google-health-v4 | csv | none
+    client_json_path: "~/.config/personal-telemetry/google-health-client.json"
+    token_json_path: "~/.config/personal-telemetry/google-health-token.json"
+
+  grafana:
+    enabled: false
+    # See references/optional-backends.md for Postgres schema & dashboard SQL
+    postgres_env_file: "~/.config/personal-telemetry/postgres.env"
