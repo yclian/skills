@@ -40,6 +40,12 @@ Operational playbook and read-only auditor for building, hardening, optimizing, 
 ### 📊 [personal-telemetry](./personal-telemetry)
 Agnostic, privacy-first personal & engineering observability framework that measures customizable domains (`Work`, `Projects`, `Systems`, plus optional `Wellness`) without vanity metrics or mandatory infrastructure. Includes a zero-dependency Python CLI (`init`, `scan-git`, `report`) classifying Git diffs into `code` / `tests` / `docs` / `skills` with a `Systems` Code Determinism % metric and Markdown reporting, plus optional setup references for Toggl Track v9, Google Health API v4, and Postgres/Grafana.
 
+### 🧠 [local-llm-ops](./local-llm-ops)
+Hardware-grounded methodology and executable toolkit for tuning, upgrading, and benchmarking local OpenAI-compatible LLM inference stacks (`llama.cpp` + `llama-swap` on 8 GB–24 GB consumer GPUs) and System 1 decision engines (`/v1/systemone`, Laya). Includes 4 automated benchmark suites: `--n-cpu-moe` VRAM/throughput sweeping (`sweep_ncmoe.py`), a 6-task / 47-assertion CS + Parallel MCP Tool-Calling + Anti-Bash-Bypass oracle (`bench_cs_agent.py`), a repo-agnostic 4-axis real-codebase bake-off (`bench_repo_4axis.py` covering Coding, Deep-Context Testing, Red-Team Breaking, and Executive Dossiers), and a 15-case System 1 decision suite (`bench_system_one.py`).
+
+### 📋 [dossier](./dossier)
+Generic **Signal → Dossier → Action** workflow contract for compiling, auditing, and evolving living Markdown dossiers across work execution, technical research, investment theses, learning mastery, and editorial publishing. Enforces confidentiality scopes, `evidence_hash` idempotency, 3-layer decision stacks, 3-bucket triage, and concrete Stretch CTAs.
+
 ## Installation
 
 To install skills from this repository:
