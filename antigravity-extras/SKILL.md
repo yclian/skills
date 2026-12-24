@@ -1,6 +1,6 @@
 ---
 name: antigravity-extras
-description: Operational tribal knowledge, hidden internals, quirks, and runbooks for Google Antigravity / Antigravity 2.0 that the assistant does not natively know about itself. Covers persistent scheduled tasks (sidecars), browser automation (/browser) CDP boot-up and security quirks, application runtime lifecycle, profile architectures, and process quirks.
+description: Operational tribal knowledge, hidden internals, quirks, and runbooks for Google Antigravity / Antigravity 2.0 that the assistant does not natively know about itself. Covers persistent scheduled tasks (sidecars), browser automation (/browser) CDP boot-up and security quirks, application runtime lifecycle, profile architectures, conversation/profile syncing and merging, and process quirks.
 allowed-tools:
   - run_command
   - view_file
@@ -10,13 +10,14 @@ example-prompts:
   - "Schedule a persistent sidecar task that runs every weekday at 9am."
   - "Why did my /schedule background timer disappear after restarting Antigravity?"
   - "Connect to the Antigravity browser via CDP and inspect open tabs."
-related:
-  - sync-antigravity-conversations
+  - "Sync my Antigravity conversations from my laptop backup zip into my local profile."
 references:
   - title: "yclian/skills Repository"
     url: "https://github.com/yclian/skills"
   - title: "Chrome DevTools Protocol Documentation"
     url: "https://chromedevtools.github.io/devtools-protocol/"
+  - title: "SQLite Write-Ahead Logging (WAL)"
+    url: "https://www.sqlite.org/wal.html"
 ---
 
 # Antigravity Extras: The Self-Knowledge Gap
@@ -223,10 +224,36 @@ python scripts/browser_debug.py launch --channel beta
 
 ---
 
-## 5. File Locks & Safe Operations
+## 5. File Locks & Conversation/Profile Syncing
 
-- **Locked Files**: While the Antigravity desktop application is running, SQLite `.db` files and `agyhub_summaries_proto.pb` are write-locked by Electron. Direct writes to these files will fail with OS sharing violations (`os error 33`).
-- **Profile Merging / Syncing**: If copying or merging conversations across profiles, refer to [`sync-antigravity-conversations`](../sync-antigravity-conversations/SKILL.md) and execute only when the app is closed or via an external terminal.
+### 5.1 Database Lock Warning
+- **Locked Files**: While the Antigravity desktop application is running, SQLite `.db` files and summary index files (`agyhub_summaries_proto.pb`, `conversation_summaries.db`) are write-locked by Electron. Direct writes to these files will fail with OS sharing violations (`os error 33`).
+- **Safe Execution**: Close the Antigravity desktop app and run sync operations from an external terminal (PowerShell/CMD), or run via the standalone Antigravity CLI outside an active desktop GUI instance (pass `--force` only if needed to bypass the process check).
+
+### 5.2 Syncing & Merging Conversations (`scripts/sync_conversations.py`)
+Use `scripts/sync_conversations.py` (Python 3.8+, stdlib only) to copy and merge conversation logs, transcripts, brain artifacts, annotations, project configurations, and local index files (`conversation_summaries.db`, `agyhub_summaries_proto.pb`, `jetbox_summaries_proto.pb`) from a source profile directory or backup `.zip` archive into a target profile directory.
+
+#### What It Does
+1. **Source Flexibility**: Auto-detects `.zip` archives (e.g. `gemini-aili.zip`), full `.gemini` folders, or single profile directories (`antigravity`, `antigravity-cli`, `antigravity-ide`).
+2. **Multi-Profile & Date Filtering**: Syncs all present profiles under `.gemini` (or a single targeted profile) and supports `--days <N>` or `--since <YYYY-MM-DD>` using authoritative SQLite summary timestamps.
+3. **Safe Merging & Backups**: Copies `.pb` transcripts, attachment-merges `.db` workspace runs without losing local runs, syncs `brain/<conversation_id>/` artifacts and `<conversation_id>.pbtxt` annotations, merges `conversation_summaries.db`, appends binary summary records to the protobuf index, copies referenced `config/projects/*.json` files, and creates `.bak` backups before modifying target databases or protobuf indices.
+
+#### Script Arguments
+- `--source`: Path to the source Antigravity profile directory or `.zip` archive.
+- `--target`: Path to the target directory (default: `~/.gemini`).
+- `--days`: *(Optional)* Integer. Only import conversations active/modified in the last N days (e.g. `--days 30`).
+- `--since`: *(Optional)* ISO date string. Only import conversations active/modified on or after this date (e.g. `--since 2026-08-29`).
+- `--dry-run`: *(Optional)* Simulate and report what will be imported without making any changes.
+- `--force`: *(Optional)* Override running-app process check and execute anyway.
+
+#### Usage Examples
+```bash
+# Dry-run preview for the last 30 days from a backup zip
+python scripts/sync_conversations.py --source "C:\Users\username\Downloads\gemini-aili.zip" --target "C:\Users\username\.gemini" --days 30 --dry-run
+
+# Import conversations from the last 30 days
+python scripts/sync_conversations.py --source "C:\Users\username\Downloads\gemini-aili.zip" --target "C:\Users\username\.gemini" --days 30
+```
 
 ---
 
