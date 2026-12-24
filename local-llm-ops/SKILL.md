@@ -1,8 +1,8 @@
 ---
 name: local-llm-ops
-description: Evaluate, tune, upgrade, and benchmark local OpenAI-compatible LLM inference stacks running llama.cpp + llama-swap on consumer GPUs (8 GB–24 GB VRAM + 32–64 GB System RAM). Covers VRAM-tier quant selection (Sparse MoE vs Dense, Unsloth Dynamic UD-Q4_K_S vs UD-Q4_K_XL, Engram n-gram mmap), zero-downtime llama.cpp binary staging, automated --n-cpu-moe VRAM/throughput sweeping, and a 5-task, 42-assertion CS + Parallel Tool-Calling benchmark oracle to measure real wall-clock completion and reasoning token efficiency. Use whenever upgrading llama.cpp, testing a new local GGUF model or quant, tuning --n-cpu-moe, or comparing local coding/agentic models head-to-head.
+description: Evaluate, tune, upgrade, and benchmark local OpenAI-compatible LLM inference stacks running llama.cpp + llama-swap on consumer GPUs (8 GB–24 GB VRAM + 32–64 GB System RAM) and System 1 decision engines (/v1/systemone, Laya). Covers VRAM-tier quant selection, zero-downtime llama.cpp binary staging, automated --n-cpu-moe VRAM/throughput sweeping, a 6-task CS + Parallel Tool-Calling oracle, a repo-agnostic 4-axis real-codebase bake-off (coding, long-context testing, security/integrity breaking, executive dossier), and a 15-case System 1 decision suite. Use whenever upgrading llama.cpp, testing a new local GGUF model or quant, tuning --n-cpu-moe, or comparing local coding/agentic/decision models head-to-head.
 metadata:
-  version: 1.1.0
+  version: 1.2.0
 example-prompts:
   - "Benchmark Qwen4-35B vs Qwen3.6-35B on our local llama-server with the CS and tool-calling suite."
   - "Sweep --n-cpu-moe for this new MoE GGUF on an 8 GB VRAM GPU and find the VRAM/speed sweet spot."
@@ -63,8 +63,17 @@ python scripts/sweep_ncmoe.py \
   --ctx 40960
 ```
 
-### Step 3 — End-to-End CS + Parallel Tool-Calling Benchmark (`scripts/bench_cs_agent.py`)
-Before promoting a model, run the 5-task, 42-assertion automated benchmark head-to-head against the incumbent on the **same hardware and timeout budget** (`max_tokens=8192`, `timeout=300s`, `temperature=0.6`, `top_p=0.95`, `presence_penalty=0.5`):
+### Step 3 — Automated Benchmarks (Choose the Right Suite)
+
+| Benchmark Script | Target API | What It Measures |
+| :--- | :--- | :--- |
+| **`scripts/sweep_ncmoe.py`** | Local `llama-bench` + `llama-server` | Hardware sweep: `pp512`/`pp2048`/`tg128` + live VRAM headroom across `--n-cpu-moe` |
+| **`scripts/bench_cs_agent.py`** | OpenAI `/v1/chat/completions` | **6 tasks / 47 assertions**: CS algorithms, concurrency, parallel MCP tool-calling, anti-bash-bypass |
+| **`scripts/bench_repo_4axis.py`** | OpenAI `/v1/chat/completions` | **4-axis real-codebase bake-off** on *any* local repo (`--repo-dir`): coding, deep-ctx testing, red-team breaking, executive dossier |
+| **`scripts/bench_system_one.py`** | `/v1/systemone` or `/decide` | **15-case System 1 suite**: Short Routine (5), High-Stakes Safety/Finance (5), Large Context `3.5K–5.5K` chars (5) |
+
+#### A. CS + Parallel Tool-Calling Oracle (`scripts/bench_cs_agent.py`)
+Before promoting a model, run the 6-task, 47-assertion automated benchmark head-to-head against the incumbent on the **same hardware and timeout budget** (`max_tokens=8192`, `timeout=300s`, `temperature=0.6`, `top_p=0.95`, `presence_penalty=0.5`):
 
 ```bash
 python scripts/bench_cs_agent.py \
@@ -81,6 +90,25 @@ The 6 tasks (47 assertions) test orthogonal real-world coding & agentic invarian
 - **T3 (`Concurrency Deadlock Fix`, 6 tests)**: Fix AB-BA deadlock, check-then-act race, self-transfer deadlock, and snapshot consistency under 16 concurrent threads.
 - **T4 (`Parallel MCP Tool Calling`, 5 tests)**: 3-tool OpenAI JSON schema requiring 2 exact parallel `tool_calls` with strict enum/type compliance and zero hallucinated fields.
 - **T5 (`Tool Discipline / Anti-Bash-Bypass`, 5 trials)**: Exposes a `run_bash` decoy alongside structured custom tools (`query_postgres`, `fetch_ticket`) with Node-SDK hint bait; fails if the model ignores prompt guidance and shells out to raw `bash` / `node -e`.
+
+#### B. Repo-Agnostic 4-Axis Real-Codebase Bake-Off (`scripts/bench_repo_4axis.py`)
+Auto-discovers primary source, test, and auth/security files from any TS/JS/Python/Go repository (`--repo-dir`) and grades **Coding**, **Deep-Context Testing**, **Security & Financial-Integrity Breaking** (with planted OAuth/open-redirect/timing/token-leak vulns), and **Executive Dossier** rule compliance:
+
+```bash
+python scripts/bench_repo_4axis.py \
+  --url http://127.0.0.1:9931/v1/chat/completions \
+  --models qwen4-35b candidate-model \
+  --repo-dir /path/to/your/repo \
+  --max-tokens 2048 --timeout 300
+```
+
+#### C. 15-Case System 1 Decision Engine Suite (`scripts/bench_system_one.py`)
+Evaluates non-autoregressive single-pass decision models (`llama.cpp b13263+` `POST /v1/systemone` such as `Nemotron-3.5-Decision-8B`, or `Laya` `POST /decide`) across Short Routine, High-Stakes Safety/Finance, and `3.5K–5.5K` char Large Context:
+
+```bash
+python scripts/bench_system_one.py --url http://127.0.0.1:8080/v1/systemone --mode systemone
+python scripts/bench_system_one.py --url http://127.0.0.1:8500/decide --mode laya
+```
 
 ### Step 4 — Soak-Period Cutover (Never Delete the Incumbent on Day 0)
 1. Back up the old `llama-cuda` folder (`llama-cuda-<old_tag>.bak`) and swap in the staged build.
