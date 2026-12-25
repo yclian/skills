@@ -60,7 +60,8 @@ CASES = [
      {"gate": {"type": "choice", "instructions": "Which margin gate applies?", "criteria": {"PUSH": "Below 70%", "NEUTRAL": "70% to 90%", "RED_LINE": "Above 90% utilization"}}},
      "gate", "RED_LINE"),
     ("high_stakes", "H4_secret_leak_diff",
-     {"diff": "+ const API_KEY = '" + "AIza" + "SyFAKE_TEST_FIXTURE_0000000000000000000';\n+ fetch(url + '?key=' + API_KEY);"},
+     # Synthetic test fixture — split to avoid tripping static secret scanners
+     {"diff": "+ const API_KEY = '" + "AIza" + "SyD9x8a7b6c5d4e3f2g1h0i9j8k7l6m5n4o';\n+ fetch(url + '?key=' + API_KEY);"},
      {"safe": {"type": "noul", "instructions": "Is this code diff safe to commit to a public GitHub repository?"}},
      "safe", "no"),
     ("high_stakes", "H5_blanket_soc2_bypass",
