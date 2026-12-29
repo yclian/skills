@@ -106,7 +106,7 @@ flowchart TD
     icacls id_rsa /inheritance:r
     icacls id_rsa /grant:r "SYSTEM:(R)" "Administrators:(R)"
     ```
-* **Interactive Workstations (`Aili` / `Suzu` - Non-Elevated User Space, Omit `--use-fs-snapshot`)**:
+* **Interactive Workstations (Non-Elevated User Space, Omit `--use-fs-snapshot`)**:
   * Workstation push or catch-up tasks running under the standard interactive user account (Principle of Least Privilege) **must omit `--use-fs-snapshot`** (passing `--use-fs-snapshot` without elevation aborts immediately with `Access is denied` on VSS snapshot creation).
   * Instead, rely on atomic SQLite `.backup` pre-hooks (Invariant 1) + targeted lock exclusions (`--iexclude`), and treat `restic` exit code `3` (partial read warning on transient browser locks) as non-fatal (Invariant 4).
 
@@ -205,7 +205,30 @@ Implement a **Grandfather-Father-Son (GFS)** retention schedule that balances lo
 
 ---
 
-## 5. Generic Reference Implementation
+## 5. Off-Site Cloud Replication (3-2-1) & Clean-Room DR Restore
+
+To eliminate single-site hardware failure risk, replicate the local restic repository off-site to cloud object storage (e.g., Google Drive, S3, B2) via `rclone`.
+
+### 5.1 Pre-Sync Safety & Trash Buffer
+* **Pre-Flight Integrity Gate**: Always run `restic check` on the local repository *before* mirroring to the cloud. If local corruption exists, abort immediately so corrupt packs never overwrite a healthy cloud mirror.
+* **Non-Destructive Cloud Mirror**: Sync the local `.restic-repo` with `--backup-dir` pointing to a dated trash folder (e.g., `.restic-trash/<YYYYMMDD>`) and purge trash folders older than 30 days. This protects against accidental deletion or bad prune runs.
+* **Cold High-File-Count Archives**: Never `rclone sync` hundreds of thousands of loose files directly to rate-limited APIs (like Google Drive's ~2 files/sec ceiling). Snapshot cold archives into a separate cloud restic repository using `--pack-size 64` to bundle 300k+ small files into ~7–8k immutable 64 MiB packs.
+* **Dedicated OAuth `client_id`**: For Google Drive remotes, **always configure a dedicated OAuth `client_id` and `client_secret`**. Relying on `rclone`'s shared default `client_id` causes `403 RATE_LIMIT_EXCEEDED` failures during bulk uploads and throttles cloud restores.
+
+### 5.2 Declarative Secret Portability (`secretspec` + Cloud Vault + OS Keyring)
+* Declare required repository and encryption passphrases in a committed `secretspec.toml` (declarations only, zero values).
+* Keep the canonical copy in a cloud password manager or secrets manager (`bw://`, `bws://`, `onepassword://`), cache locally into the OS keyring (`keyring://`) for offline `<5 ms` interactive CLI runs (`secretspec run -- restic ...`), and fall back to an ACL-locked password file for unattended `SYSTEM` / `root` scheduled tasks.
+
+### 5.3 Clean-Room Restore Strategy & Empirical Gotchas
+* **Always Drill Outside the Backup Hub**: Execute periodic restore drills from a **different machine** than the backup hub so hidden local dependencies (cached `rclone.conf`, local password files, OS registry entries) are exposed before a real disaster.
+* **Choose the Restore Path by Data Volume**:
+  * **Selective (1–20 files)**: Stream directly via `restic -r rclone:<remote>:.restic-repo restore latest --include "/path/to/file" --target <dir>` (~1 minute; uses HTTP `Range:` requests).
+  * **Full Host / Multi-GB Restore**: **Do not stream `restic restore` directly over `rclone:`** (sequential HTTP range requests can bottleneck to ~0.2 MiB/s on rate-limited cloud APIs). Instead, bulk-download the `.restic-repo` folder to a local disk first (`rclone copy <remote>:.restic-repo <local-dir> --transfers 8`), then run `restic restore` locally (~10x–50x faster and cleanly resumable).
+* **Windows Git Bash (MSYS2) Path Trap**: When running `restic restore --include "/C/..."` from Git Bash on Windows, prefix the command with `MSYS_NO_PATHCONV=1` — otherwise MSYS2 rewrites `/C/...` into a Windows path and `restic` silently restores `0` files.
+
+---
+
+## 6. Generic Reference Implementation
 
 See [`scripts/`](./scripts/) for ready-to-deploy reference templates:
 * [`fleet-backup.ps1`](./scripts/fleet-backup.ps1): Complete Windows hub backup orchestrator.
