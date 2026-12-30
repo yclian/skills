@@ -32,6 +32,9 @@ Orchestrates multi-node encrypted backups across mixed-OS fleets (Linux servers,
 #### 🔑 [gcloud-remote-auth](./gcloud-remote-auth)
 Non-interactive 2-step `gcloud` CLI and Application Default Credentials (`ADC`) re-authentication workflow for AI coding agents running on remote hosts, SSH sessions, or shells without interactive `stdin`. Prevents agents from bailing out on `--no-launch-browser` prompts by spawning a detached PKCE worker (`0700` state dir), dropping a clickable OAuth link directly in chat, and completing token exchange via `finish --stdin`.
 
+#### 🧭 [leverage-critique](./leverage-critique)
+Operationalizes a 4-step architectural critique and compounding loop when reviewing a teammate's skill, script, or workflow: audit against canonical platform reality, ship an immediate patch + upstream platform ask, capture any tooling friction hit along the way into a skill, and encode the critique as an advisory eval/check so the environment carries it forward.
+
 #### 📊 [personal-telemetry](./personal-telemetry)
 Agnostic, privacy-first personal & engineering observability framework that measures customizable domains (`Work`, `Projects`, `Systems`, plus optional `Wellness`) without vanity metrics or mandatory infrastructure. Includes a zero-dependency Python CLI (`init`, `scan-git`, `report`) classifying Git diffs into `code` / `tests` / `docs` / `skills` with a `Systems` Code Determinism % metric and Markdown reporting, plus optional setup references for Toggl Track v9, Google Health API v4, and Postgres/Grafana.
 
