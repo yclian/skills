@@ -190,23 +190,42 @@ unverified. A standalone Windows Terminal works without any of this (glowm recog
 sixel).
 
 **Don't set `TERM=xterm-ghostty` globally:** Windows has no terminfo entry for it, which can upset
-`less`, `vim` and ssh. Wrap glowm instead:
+`less`, `vim` and ssh. Wrap glowm instead. The wrappers also pass the pane's width as `-w`, because
+glowm's own default is a fixed 80 columns; an explicit `-w` wins, and piped output is left alone:
 
 ```powershell
 # PowerShell profile
 function glowm {
+    $a = @($args)
+    if (-not ($a -match '^--?w(=|$)') -and -not [Console]::IsOutputRedirected) {
+        $w = 0; try { $w = $Host.UI.RawUI.WindowSize.Width } catch {}
+        if ($w -gt 0) { $a = @('-w', $w) + $a }
+    }
     if ($env:TERM_PROGRAM -eq 'rex') {
         $t, $p = $env:TERM, $env:TERM_PROGRAM
         $env:TERM_PROGRAM = 'ghostty'; $env:TERM = 'xterm-ghostty'
-        try { glowm.exe @args } finally { $env:TERM_PROGRAM = $p; $env:TERM = $t }
-    } else { glowm.exe @args }
+        try { glowm.exe @a } finally { $env:TERM_PROGRAM = $p; $env:TERM = $t }
+    } else { glowm.exe @a }
 }
 ```
 
 ```bash
 # ~/.bashrc
-glowm() { if [ "$TERM_PROGRAM" = rex ]; then TERM_PROGRAM=ghostty TERM=xterm-ghostty command glowm "$@"; else command glowm "$@"; fi; }
+glowm() {
+  local a has_w= cols=
+  for a in "$@"; do case $a in -w|--w|-w=*|--w=*) has_w=1 ;; esac; done
+  if [ -z "$has_w" ] && [ -t 1 ]; then
+    cols=$(stty size </dev/tty 2>/dev/null | cut -d' ' -f2)
+    [ -n "$cols" ] && [ "$cols" -gt 0 ] 2>/dev/null && set -- -w "$cols" "$@"
+  fi
+  if [ "$TERM_PROGRAM" = rex ]; then TERM_PROGRAM=ghostty TERM=xterm-ghostty command glowm "$@"; else command glowm "$@"; fi
+}
 ```
+
+**Read the width with `stty size </dev/tty`, not `tput cols`, and before `TERM` changes:** `tput`
+looks `TERM` up in terminfo, and under `TERM=xterm-ghostty` it fails with "unknown terminal",
+leaving `-w ""`, which glowm rejects. `$COLUMNS` isn't reliable in a function either (unset in
+non-interactive shells).
 
 A pane opened with `rex split -- <cmd>` runs the command without your interactive profile, so
 profile functions aren't there. Pass the variables yourself:
