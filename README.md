@@ -18,8 +18,11 @@ Sets up, operates, and builds with **Laya**: a local, non-autoregressive "System
 #### 🧠 [local-llm-ops](./local-llm-ops)
 Hardware-grounded methodology and executable toolkit for tuning, upgrading, and benchmarking local OpenAI-compatible LLM inference stacks (`llama.cpp` + `llama-swap` on 8 GB–24 GB consumer GPUs) and System 1 decision engines (`/v1/systemone`, Laya). Includes 4 automated benchmark suites: `--n-cpu-moe` VRAM/throughput sweeping (`sweep_ncmoe.py`), a 6-task / 47-assertion CS + Parallel MCP Tool-Calling + Anti-Bash-Bypass oracle (`bench_cs_agent.py`), a repo-agnostic 4-axis real-codebase bake-off (`bench_repo_4axis.py` covering Coding, Deep-Context Testing, Red-Team Breaking, and Executive Dossiers), and a 15-case System 1 decision suite (`bench_system_one.py`).
 
-#### 🔁 [rex-agy-resume](./rex-agy-resume)
-Configures exact per-pane auto-resume for **Antigravity CLI (`agy`)** inside Superlogical's **Rex** terminal multiplexer using Rex's open `OSC 7577` Program Resume Protocol, a cross-platform (macOS/Linux/Windows) `agy` `SessionStart` + `PreInvocation` hook, and a `resume.trust.agy` rule in `init.lua`—so multiple `agy` panes (even in the same directory) restore their own distinct `--conversation <uuid>` and flags without needing a Rex extension.
+#### 🖥️ [rex-extras](./rex-extras)
+Operational knowledge agents don't natively have about Superlogical's **Rex** terminal multiplexer: install shapes and upgrade rules (Windows GUI client, WinGet server MSI and the `PATH`-shadowing trap, Linux `systemd --user` socket with linger), `init.lua` / Lua API gotchas, Windows terminal pitfalls (Redirection Guard under `sshd`, UTF-8 BOM poisoning, zero-fork OSC 7), rendering Markdown and Mermaid inside Rex panes (`glowm` presented as Ghostty, `merman-cli` ASCII), and exact per-pane auto-resume for **Antigravity CLI (`agy`)** via Rex's `OSC 7577` Program Resume Protocol.
+
+#### 🔁 [rex-agy-resume](./rex-agy-resume) — *deprecated*
+Folded into [`rex-extras`](./rex-extras) (see `rex-extras/references/agy-resume.md`). Kept for existing installs until 2027.W05.
 
 ### Engineering & DevOps
 
