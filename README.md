@@ -49,6 +49,9 @@ Audits Google Calendar for events marked with placeholder locations (TBD, TBC, ?
 #### 📋 [dossier](./dossier)
 Generic **Signal → Dossier → Action** workflow contract for compiling, auditing, and evolving living Markdown dossiers across work execution, technical research, investment theses, learning mastery, and editorial publishing. Enforces confidentiality scopes, `evidence_hash` idempotency, 3-layer decision stacks, 3-bucket triage, and concrete Stretch CTAs.
 
+#### ✈️ [flight-wrap](./flight-wrap)
+Turns a year of flights from Google Calendar, email (personal/work), or a manual list into a Flighty-style **Flight Passport** and **2-slide 9:16 Instagram Story Flight Wrap** — no iPhone or paid app required. Ships with a zero-dependency Python + headless Chrome renderer, true spherical great-circle arcs over a dotted world map, inline circular SVG flags, `km`/`mi` toggle, **3 themes** (`navan` purple, `batik` blue, `star` silver), and privacy-safe stat slots (`cadence`, `crossings`, `ulh`, or opt-in `business_split`).
+
 #### ✉️ [gmail-filter-manager](./gmail-filter-manager)
 Compiles, validates, and safely deploys Gmail gateway routing filters (Terraform) without hitting silent delivery-time failures. Enforces flat boolean clauses, partition symmetry, and pre-apply canary checks.
 
