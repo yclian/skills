@@ -17,6 +17,15 @@ We no longer live in that era. Autonomous coding agents made code generation fas
 3. **Inspection Over Magic (Thin Abstractions & Zero-Dep)**: Agents reason reliably over 50 lines of explicit, dependency-free code with injected seams (`deps = { store, clock, cipher, fetch }`), and poorly over opaque framework magic or third-party packages whose APIs drift across training cutoffs.
 4. **Session & Harness Continuity (Repo-First Memory & Clean History)**: Agents run across multiple harnesses (Claude, Gemini/Antigravity) and machines, and produce dozens of micro-edits per hour. Specs and plans must live in git (`./docs/specs/`, `./docs/plans/`, `DATAFLOW.md`), and noisy agent WIP commits must be squashed into clean logical categories before review.
 
+## Skill Boundary: Principled & Meta, Not a Runbook
+
+This skill encodes **durable engineering principles and meta-disciplines**, not a sprawling framework or CLI runbook. Every rule here must pass the **3-Layer Scope Gate**:
+- **Layer 1 — Systems Principles (10+ yr half-life)**: [`references/systems-principles-and-governance.md`](./references/systems-principles-and-governance.md). Timeless judgment, epistemology, and governance. Zero tool, language, or vendor names.
+- **Layer 2 — Engineering Disciplines (5+ yr half-life)**: `SKILL.md` + `references/{dual-boundary-verification,coding-and-packaging,resilience-and-state,architecture-and-review}.md`. Stack-agnostic verification, review, modularity, and failure-mode invariants.
+- **Layer 3 — Out of Scope (6–18 mo half-life)**: Framework-version quirks, vendor CLI flags, DB-specific syntax, and host/OS workarounds. Route those to repo `docs/manuals/dev-runbook/`, dedicated framework skills, or `ai-memory`.
+
+**Promotion rule (compress up, never append down)**: Before adding a post-mortem lesson here, strip away the stack and state the **tool-free invariant**. If a rule cannot survive without naming a framework version, CLI flag, or cloud vendor, it is a runbook entry — do not add it here. *(Legacy tool notes in `web-and-cloud-mechanics.md` and `resilience-and-state.md` §§6–7 are grandfathered; do not expand them—evict to domain skills/runbooks when touched.)*
+
 ---
 
 ## 1. Git Commit & History Discipline (Always-On)
@@ -118,10 +127,10 @@ Agents made black-box harnesses cheap and white-box mocked unit tests dangerous 
 
 1. **Explicit Dry-Run Gate**:
    - Every write-capable script, sync job, or mutation CLI must accept an explicit `dryRun` flag/parameter that logs the exact intended mutation without executing it. Never infer dry-run from ambient runtime metadata.
-2. **Idempotent Upsert Over Blind-Create**:
-   - Webhooks, queues, and Map/Reduce or batch jobs run at-least-once and re-run after partial failure. Always look up by a stable external/idempotency key and upsert rather than blind-creating.
-3. **Error Classification & Bounded Retries (Never Busy-Wait)**:
-   - Classify errors before retrying: `4xx` (except `429`) is permanent—fail fast and do not retry; `429`, `5xx`, and network timeouts are transient.
+2. **Idempotent Upsert, Atomic Serialization & Forward-Only History**:
+   - Webhooks, queues, CI seeders, and batch jobs run concurrently and at-least-once. Look up by a stable external/idempotency key and upsert rather than blind-creating; serialize or re-verify check-then-act invariants at the state boundary under concurrent probes. Once schema/ledger history merges, evolve forward only (never rewrite merged migrations).
+3. **Error Classification, Bounded Retries & No Failure Masking**:
+   - Classify errors before retrying or handling: `4xx` (except `429`) is permanent—fail fast; `429`, `5xx`, and network timeouts are transient. Never merge expected non-error conditions (empty matches, control-flow signals, secondary cleanup) with unexpected outages in the same fallback branch, and preserve both primary and teardown errors while exiting non-zero on unresolved failures.
    - Never use CPU spin-loops (`while (Date.now() < ...)`). In runtimes without non-blocking sleep, use bounded immediate retries (2–3 attempts) and delegate temporal backoff to the scheduler + idempotent design.
 4. **Multi-Instance State Persistence**:
    - Serverless and container runtimes scale horizontally without sticky sessions. Never store user-mutable config or session state solely in process memory (`this.state`); persist to a backing store, hydrate on boot, and read-through on admin/settings views. Treat in-memory state strictly as a bounded cache with a documented staleness window.
@@ -146,9 +155,9 @@ Agents made black-box harnesses cheap and white-box mocked unit tests dangerous 
 2. **Repo-First Specs & Plans (No Ephemeral Brain Lock-In)**:
    - Never leave specs, plans, or scenario tables trapped in ephemeral AI session directories (`.gemini/.../brain/`) or tool-locked folders (`docs/superpowers/`).
    - Commit them to the repository under `./docs/specs/YYYY-MM-DD-<topic>-design.md` and `./docs/plans/YYYY-MM-DD-<topic>.md`.
-3. **Two-Axis Code Review + Probes**:
-   - Confirm scope before fan-out. Review along **Standards + Spec Adherence** in sequence: `contracts/schemas → logic → edge cases → naming → tests/oracles`.
-   - For deployed services, verify the *running revision / deployed artifact* (`file:import`, `object:import`, Cloud Run revision), never just local git.
+3. **Two-Axis Code Review + Probes (Blast-Radius Gated)**:
+   - Review rigor scales with **trust-boundary surface** (schema, auth/RBAC, state mutations, CI/deploy plumbing), never with diff line count—never skip review on "small" follow-ups. Confirm scope before fan-out and review along **Standards + Spec Adherence** in sequence: `contracts/schemas → logic → edge cases → naming → tests/oracles`.
+   - For deployed services or subtle runtime contracts, verify against the *running revision* or *installed runtime source*, never just local git, memory, or summary docs.
 4. **Pentarch SDLC: 5-Persona & 2-Tier Model Orchestration (`master` · `worker` · `breaker` · `reviewer` · `broker`)**:
    - **Plan & Break on Frontier (`Pro` / `Argon` / `Opus` / `Fable`)**: Use `master` to grill requirements, score Pugh matrices, and author committed specs (`docs/specs/`) and implementation plans (`docs/plans/`); use `breaker` for multi-hop red-team exploit tracing. Escalate to deep-reasoning (`--model gemini-4-argon-high --effort high` in `agy` or `--model fable --effort high` in `claude`) for novel architecture or hard concurrency puzzles.
    - **Execute & Gate on Fast Coding Tier (`Flash` / `Sonnet`)**: Once `master` commits an exact spec & plan, delegate worktree TDD implementation to `worker` (`Model="flash"` / `model: sonnet`) and pre-PR verification to `reviewer` (`Model="flash"` / `model: sonnet`)—3x faster execution at a fraction of frontier quota. Keep `broker` ("Deputy") off the critical path for exception/deadlock recovery and background queue triage only.

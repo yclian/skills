@@ -12,10 +12,12 @@ Every write-capable script, batch processor, or operational CLI must accept an e
 - In `dryRun` mode, execute the full read, classification, and payload-construction pipeline, then log the exact would-be mutation payload at `INFO`/`AUDIT` and skip the external write.
 - Ship new scheduled jobs with `dryRun = true` by default until discovery and threshold tuning are verified against live data.
 
-### B. Upsert Over Blind-Create (At-Least-Once Idempotency)
-Background jobs, webhooks, Map/Reduce stages, and queue consumers operate under **at-least-once delivery**: they *will* re-run on timeout, crash, or manual retry.
-- **Never blind-create** a record or side effect assuming the job only runs once.
+### B. Upsert Over Blind-Create, Atomic Serialization & Forward-Only History
+Background jobs, webhooks, Map/Reduce stages, CI seeders, and queue consumers operate under **at-least-once and concurrent delivery**: they *will* re-run or collide on timeout, crash, or parallel execution.
+- **Never blind-create** a record or side effect assuming single-threaded, once-only execution.
 - Always derive or require a **stable external/idempotency key** (`externalId`, `dedupeSignature`, or deterministic hash) and perform a lookup-then-update (or atomic upsert).
+- **Serialize check-then-act invariants at the state boundary**: Quotas, first-time bootstrap, and unique provisioning race under concurrent requests unless serialized by a transaction-scoped lock/unique constraint or re-verified on conflict, and proven with a concurrent boundary test (`Promise.allSettled`).
+- **Evolve merged state history forward only**: Once a schema migration or append-only ledger entry merges to the shared branch, treat it as immutable; ship a new forward migration for any fix.
 - Advance watermarks/cursors **only** when the stage completes with zero unhandled item errors, so failed items are retried on the next window rather than silently dropped.
 
 ---
@@ -31,6 +33,10 @@ Not all failures deserve a retry:
 - **Forbidden**: `while (Date.now() < start + delayMs) {}`. Spin-waiting burns CPU quota, starves event loops, and triggers platform governance kills.
 - **In standard async runtimes**: Use non-blocking timer backoff with jitter (`await new Promise(r => setTimeout(r, delayMs))`).
 - **In constrained runtimes without non-blocking sleep**: Perform at most **2–3 bounded immediate retries** for transient network blips, then let the item fail and rely on **idempotent upsert + the next scheduled run** for temporal backoff.
+
+### C. No Failure Masking (Preserve Primary & Teardown Errors)
+- **Never merge expected non-errors with real outages in one fallback**: A pipeline fallback (`cmd | filter || true`) or blanket `catch` that treats empty matches, concurrent already-exists, or framework control-flow signals the same as 5xx/network outages silently turns broken infra into green false-positives (or breaks happy-path control flow). Isolate upstream fetch/execution from downstream filtering, and classify caught values explicitly.
+- **Preserve both primary and teardown failures**: When both a primary operation/test and its cleanup/restore step fail, log the cleanup error at `ERROR` before rethrowing the primary error (or throw `AggregateError`) so shared fixtures and state are never left dirty silently. Always exit non-zero on unresolved script/CI errors.
 
 ---
 

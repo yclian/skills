@@ -34,9 +34,10 @@ Every non-trivial system or integration maintains three living documents in the 
 
 When reviewing a branch, PR, or deployed service:
 
-### Step 0: Confirm Scope & True-Up Against Deployed Reality
+### Step 0: Confirm Scope, Blast-Radius Gate & Runtime Reality
+- **Blast-Radius Gate (Never Skip on "Small" Diffs)**: Review rigor scales with **trust-boundary surface** (migrations/schemas, auth/RBAC, state mutations, CI/seed/deploy plumbing), never with diff line count. A 10-line auth or migration follow-up gets the same two-axis review as a 1,000-line feature.
 - Confirm the branch diff (`git diff main...HEAD`) and check that granular WIP commits have been squashed into logical categories.
-- **If reviewing a deployed service or brownfield integration**: Do not trust local git alone. Check whether the live deployed artifact (Cloud Run revision, File Cabinet script, production config XML) has drifted from git.
+- **Verify Runtime Truth Over Memory**: For deployed services, verify the *running revision* has not drifted from git. For subtle framework or library contracts (e.g., error/redirect/retry semantics), inspect the **installed runtime source** rather than relying on memory or high-level summary docs.
 
 ### Step 1: Walk the Two-Axis Review Sequence
 Evaluate every change along **Axis 1 (Engineering Standards)** and **Axis 2 (Spec Adherence)** in this exact five-step order:
